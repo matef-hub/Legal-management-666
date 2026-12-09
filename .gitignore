@@ -22,6 +22,9 @@ auth.json
 *.keystore
 *.key
 
+# Framework-generated caches
+/bootstrap/cache/*.php
+
 # Local tools and editor files
 /.fleet
 /.idea
