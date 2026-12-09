@@ -5,6 +5,8 @@
 **إدارة المستندات والعقود والأعمال القانونية للشركات**
 
 [Developer profile](https://github.com/matef-hub) · [Related portfolio](https://github.com/matef-hub/atefdodo)
+
+![CI](https://github.com/matef-hub/Legal-management-666/actions/workflows/ci.yml/badge.svg)
 </div>
 
 ## Overview
@@ -30,19 +32,31 @@ flowchart LR
 
 ## Development setup
 
-Requires PHP, Composer, Node.js, a supported database, and the legally licensed Vuexy dependencies used by the project.
+Requires PHP 8.2+ with the extensions Laravel and the export libraries need (`mbstring`, `dom`, `fileinfo`, `gd`, `zip`, `pdo_sqlite`), Composer, Node.js 20+, Yarn, a supported database, and the legally licensed Vuexy dependencies used by the project.
 
 ```bash
 composer install
-npm install
+yarn install --frozen-lockfile
 cp .env.example .env
 php artisan key:generate
 php artisan migrate
-npm run build
+yarn build
 php artisan serve
 ```
 
-Configure the database **privately** before migrations. For Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp`. Seeding, storage linking and production configuration depend on local project requirements.
+Use Yarn: the repository ships a `yarn.lock`, and `npm install` stops on an `eslint` / `eslint-config-airbnb-base` peer-dependency conflict. Configure the database **privately** before migrations. For Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp`. Seeding, storage linking and production configuration depend on local project requirements.
+
+## Tests
+
+```bash
+php artisan test
+```
+
+The suite runs against an in-memory SQLite database configured in `phpunit.xml` and does not need compiled front-end assets. It covers registration, login, password reset and confirmation, profile and two-factor flows, plus smoke tests for the dashboard, company documents and rental contracts pages.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` installs the Composer and Yarn dependencies, builds the assets with `yarn build` and runs the test suite on every push and pull request. `.github/workflows/tracked-secrets.yml` keeps environment files and signing material out of the tree.
 
 ## Data protection
 
