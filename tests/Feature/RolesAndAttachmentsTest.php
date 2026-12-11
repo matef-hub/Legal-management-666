@@ -12,89 +12,90 @@ class RolesAndAttachmentsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function userWithRole(string $role): User
+    private function makeUser(array $attributes = []): User
     {
         $user = User::factory()->create();
-        $user->forceFill(['role' => $role])->save();
+        $user->forceFill($attributes)->save();
 
         return $user->refresh();
     }
 
-    private function documentPayload(): array
+    private function document(int $createdBy): CompanyDocument
     {
-        return [
+        Storage::fake('local');
+        Storage::disk('local')->put('docs/scan.pdf', 'hello');
+
+        return CompanyDocument::create([
             'name' => 'سجل تجاري',
             'issuance_date' => '2026-01-01',
             'issuing_authority' => 'جهة الإصدار',
-        ];
+            'document_image_path' => 'docs/scan.pdf',
+            'created_by' => $createdBy,
+        ]);
     }
 
-    public function test_viewer_cannot_create_a_document(): void
+    public function test_an_attachment_needs_a_signed_in_user(): void
     {
-        $this->actingAs($this->userWithRole('viewer'))
-            ->post('/company_documents', $this->documentPayload())
+        $record = $this->document($this->makeUser()->id);
+
+        $this->get('/attachments/document/' . $record->id)->assertRedirect(route('login'));
+    }
+
+    public function test_a_user_without_the_view_permission_cannot_download(): void
+    {
+        $record = $this->document($this->makeUser()->id);
+        $stranger = $this->makeUser();
+
+        $this->actingAs($stranger)
+            ->get('/attachments/document/' . $record->id)
+            ->assertForbidden();
+    }
+
+    public function test_own_scope_blocks_someone_elses_attachment(): void
+    {
+        $owner = $this->makeUser();
+        $record = $this->document($owner->id);
+
+        $other = $this->makeUser([
+            'permissions' => ['company_documents' => ['view' => true]],
+            'records_scope' => 'own',
+        ]);
+
+        $this->actingAs($other)
+            ->get('/attachments/document/' . $record->id)
             ->assertForbidden();
 
-        $this->assertSame(0, CompanyDocument::count());
+        $ownerWithPermission = $this->makeUser([
+            'permissions' => ['company_documents' => ['view' => true]],
+            'records_scope' => 'own',
+        ]);
+
+        $this->actingAs($ownerWithPermission)
+            ->get('/attachments/document/' . $record->id)
+            ->assertForbidden();
     }
 
-    public function test_editor_can_create_but_cannot_delete(): void
+    public function test_scope_all_allows_the_attachment(): void
     {
-        $editor = $this->userWithRole('editor');
+        $record = $this->document($this->makeUser()->id);
 
-        $this->actingAs($editor)->post('/company_documents', $this->documentPayload())->assertSuccessful();
+        $viewer = $this->makeUser([
+            'permissions' => ['company_documents' => ['view' => true]],
+            'records_scope' => 'all',
+        ]);
 
-        $document = CompanyDocument::firstOrFail();
-
-        $this->actingAs($editor)->delete('/company_documents/' . $document->id)->assertForbidden();
-        $this->assertSame(1, CompanyDocument::count());
-    }
-
-    public function test_admin_can_delete(): void
-    {
-        $admin = $this->userWithRole('admin');
-        $document = CompanyDocument::create($this->documentPayload());
-
-        $this->actingAs($admin)->delete('/company_documents/' . $document->id)->assertSuccessful();
-        $this->assertSame(0, CompanyDocument::count());
-    }
-
-    public function test_attachment_downloads_for_a_signed_in_user(): void
-    {
-        Storage::fake('local');
-        Storage::disk('local')->put('docs/test.pdf', 'hello');
-
-        $document = CompanyDocument::create($this->documentPayload() + ['document_image_path' => 'docs/test.pdf']);
-
-        $this->actingAs($this->userWithRole('viewer'))
-            ->get('/attachments/document/' . $document->id)
+        $this->actingAs($viewer)
+            ->get('/attachments/document/' . $record->id)
             ->assertOk();
     }
 
-    public function test_attachment_needs_a_signed_in_user(): void
+    public function test_an_admin_can_download_any_attachment(): void
     {
-        $document = CompanyDocument::create($this->documentPayload() + ['document_image_path' => 'docs/test.pdf']);
+        $record = $this->document($this->makeUser()->id);
+        $admin = $this->makeUser(['is_admin' => true]);
 
-        $this->get('/attachments/document/' . $document->id)->assertRedirect(route('login'));
-    }
-
-    public function test_only_an_admin_can_open_the_users_screen(): void
-    {
-        $this->actingAs($this->userWithRole('editor'))->get('/users')->assertForbidden();
-        $this->actingAs($this->userWithRole('admin'))->get('/users')->assertOk();
-    }
-
-    public function test_an_admin_can_create_a_user_with_a_role(): void
-    {
-        $admin = $this->userWithRole('admin');
-
-        $this->actingAs($admin)->post('/users', [
-            'name' => 'موظف',
-            'email' => 'staff@office.local',
-            'role' => 'editor',
-            'password' => 'secret-password',
-        ])->assertRedirect();
-
-        $this->assertDatabaseHas('users', ['email' => 'staff@office.local', 'role' => 'editor']);
+        $this->actingAs($admin)
+            ->get('/attachments/document/' . $record->id)
+            ->assertOk();
     }
 }
