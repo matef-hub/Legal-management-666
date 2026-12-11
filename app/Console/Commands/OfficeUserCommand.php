@@ -12,20 +12,13 @@ class OfficeUserCommand extends Command
     protected $signature = 'office:user
                             {email : البريد الإلكتروني للمستخدم}
                             {--name= : الاسم المعروض}
-                            {--role=viewer : admin أو editor أو viewer}
+                            {--admin : اجعله مديرًا (كل الصلاحيات + إدارة المستخدمين)}
                             {--password= : كلمة مرور محددة (اختياري)}';
 
-    protected $description = 'إنشاء أو تعديل مستخدم مع تحديد صلاحيته (admin / editor / viewer)';
+    protected $description = 'إنشاء أو تعديل مستخدم. الصلاحيات التفصيلية بتتحدد من صفحة /users';
 
     public function handle(): int
     {
-        $role = $this->option('role');
-
-        if (! in_array($role, ['admin', 'editor', 'viewer'], true)) {
-            $this->error('الصلاحية يجب أن تكون admin أو editor أو viewer.');
-            return self::FAILURE;
-        }
-
         $email = $this->argument('email');
         $password = $this->option('password') ?: Str::password(12);
 
@@ -33,8 +26,15 @@ class OfficeUserCommand extends Command
         $isNew = ! $user->exists;
 
         $user->name = $this->option('name') ?: ($user->name ?: Str::before($email, '@'));
-        $user->role = $role;
         $user->email_verified_at = $user->email_verified_at ?: now();
+
+        if ($this->option('admin')) {
+            $user->is_admin = true;
+        } elseif ($isNew) {
+            // مستخدم جديد بلا صلاحيات لحد ما المدير يحددها من /users
+            $user->is_admin = false;
+            $user->records_scope = 'none';
+        }
 
         if ($isNew || $this->option('password')) {
             $user->password = Hash::make($password);
@@ -42,7 +42,13 @@ class OfficeUserCommand extends Command
 
         $user->save();
 
-        $this->info(($isNew ? 'تم إنشاء المستخدم: ' : 'تم تحديث المستخدم: ') . $email . ' — الصلاحية: ' . $role);
+        $this->info(($isNew ? 'تم إنشاء المستخدم: ' : 'تم تحديث المستخدم: ') . $email);
+
+        if ($user->isAdmin()) {
+            $this->info('الصلاحية: مدير');
+        } else {
+            $this->warn('المستخدم مش مدير. حدّد صلاحياته من صفحة /users بعد تسجيل الدخول بحساب مدير.');
+        }
 
         if ($isNew || $this->option('password')) {
             $this->warn('كلمة المرور: ' . $password);
