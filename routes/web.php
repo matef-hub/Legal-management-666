@@ -7,6 +7,7 @@ use App\Http\Controllers\pages\Page2;
 use App\Http\Controllers\CompanyDocumentController;
 use App\Http\Controllers\RentalContractController;
 use App\Http\Controllers\AttachmentController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\pages\MiscError;
 use App\Http\Controllers\authentications\LoginBasic;
 use App\Http\Controllers\authentications\RegisterBasic;
@@ -44,6 +45,11 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified']
     Route::middleware('role:admin')->group(function () {
         Route::delete('company_documents/{company_document}', [CompanyDocumentController::class, 'destroy'])->name('company_documents.destroy');
         Route::delete('rental_contracts/{rental_contract}', [RentalContractController::class, 'destroy'])->name('rental_contracts.destroy');
+
+        // إدارة المستخدمين والصلاحيات
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::patch('/users/{user}/role', [UserController::class, 'updateRole'])->name('users.role');
     });
 
     // تحميل المرفقات من القرص الخاص (لمن سجّل الدخول فقط)
