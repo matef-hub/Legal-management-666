@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CompanyDocument;
+use App\Http\Controllers\Concerns\RestrictsRecords;
 use Illuminate\Http\Request;
 use App\Http\Requests\StoreCompanyDocumentRequest;
 use App\Http\Requests\UpdateCompanyDocumentRequest;
@@ -15,6 +16,8 @@ use PhpOffice\PhpWord\SimpleType\Jc;
 
 class CompanyDocumentController extends Controller
 {
+    use RestrictsRecords;
+
     // =============================
     // 📄 عرض الصفحة الرئيسية
     // =============================
@@ -32,7 +35,7 @@ class CompanyDocumentController extends Controller
             return redirect()->back()->with('error', 'Invalid request');
         }
 
-        $data = CompanyDocument::query();
+        $data = $this->scopeRecords(CompanyDocument::query(), 'company_documents');
 
         return DataTables::of($data)
             ->filter(function ($query) use ($request) {
@@ -106,6 +109,8 @@ class CompanyDocumentController extends Controller
             $validated['document_image_path'] = $request->file('document_image_path')->store('docs');
         }
 
+        $validated['created_by'] = auth()->id();
+
         CompanyDocument::create($validated);
         return response('created');
     }
@@ -115,11 +120,15 @@ class CompanyDocumentController extends Controller
     // =============================
     public function edit(CompanyDocument $company_document)
     {
+        $this->authorizeRecord($company_document, 'company_documents');
+
         return response()->json($company_document);
     }
 
     public function update(UpdateCompanyDocumentRequest $request, CompanyDocument $company_document)
     {
+        $this->authorizeRecord($company_document, 'company_documents');
+
         $validated = $request->validated();
 
         if ($request->hasFile('document_image_path')) {
@@ -135,6 +144,8 @@ class CompanyDocumentController extends Controller
     // =============================
     public function destroy(CompanyDocument $company_document)
     {
+        $this->authorizeRecord($company_document, 'company_documents');
+
         $company_document->delete();
         return response()->json(['success' => true]);
     }
@@ -144,6 +155,8 @@ class CompanyDocumentController extends Controller
     // =============================
     public function show(CompanyDocument $company_document)
     {
+        $this->authorizeRecord($company_document, 'company_documents');
+
         return view('company_documents.partials.view-body', compact('company_document'));
     }
 
@@ -153,7 +166,7 @@ class CompanyDocumentController extends Controller
     public function exportPdf(Request $request)
     {
         $ids = explode(',', $request->input('ids'));
-        $documents = CompanyDocument::whereIn('id', $ids)->get();
+        $documents = $this->scopeRecords(CompanyDocument::whereIn('id', $ids), 'company_documents')->get();
 
         $html = View::make('company_documents.exports.pdf', compact('documents'))->render();
 
@@ -182,7 +195,7 @@ class CompanyDocumentController extends Controller
     public function exportDocx(Request $request)
     {
         $ids = explode(',', $request->input('ids'));
-        $docs = CompanyDocument::whereIn('id', $ids)->get();
+        $docs = $this->scopeRecords(CompanyDocument::whereIn('id', $ids), 'company_documents')->get();
 
         $phpWord = new PhpWord();
         $phpWord->getSettings()->setThemeFontLang(new Language('ar-SA'));

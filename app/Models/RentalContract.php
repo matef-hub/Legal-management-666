@@ -14,6 +14,7 @@ class RentalContract extends Model
         'end_date',
         'rental_location',
         'rent_amount',
-        'document_image_path'
+        'document_image_path',
+        'created_by',
     ];
 }

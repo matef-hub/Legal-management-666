@@ -17,10 +17,13 @@ class AttachmentUploadTest extends TestCase
     {
         Storage::fake('local');
 
-        $editor = User::factory()->create();
-        $editor->forceFill(['role' => 'editor'])->save();
+        $user = User::factory()->create();
+        $user->forceFill([
+            'permissions' => ['company_documents' => ['view' => true, 'create' => true]],
+            'records_scope' => 'own',
+        ])->save();
 
-        $this->actingAs($editor->refresh())->post('/company_documents', [
+        $this->actingAs($user->refresh())->post('/company_documents', [
             'name' => 'عقد إيجار',
             'issuance_date' => '2026-01-01',
             'issuing_authority' => 'الشهر العقاري',
@@ -32,8 +35,9 @@ class AttachmentUploadTest extends TestCase
         $this->assertNotNull($document->document_image_path, 'the upload path was not saved');
         Storage::disk('local')->assertExists($document->document_image_path);
         $this->assertStringStartsWith('docs/', $document->document_image_path);
+        $this->assertSame($user->id, (int) $document->created_by);
 
-        $this->actingAs($editor->refresh())
+        $this->actingAs($user->refresh())
             ->get('/attachments/document/' . $document->id)
             ->assertOk();
     }
