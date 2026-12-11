@@ -4,25 +4,28 @@
 
 ## الصلاحيات
 
-| الصلاحية | يشوف البيانات | يضيف/يعدّل | يحذف |
-|---|---|---|---|
-| `admin` | ✔ | ✔ | ✔ |
-| `editor` | ✔ | ✔ | ✘ |
-| `viewer` | ✔ | ✘ | ✘ |
+المدير هو اللي بيحدد صلاحيات كل مستخدم من صفحة `/users`:
 
-إنشاء مستخدم أو تغيير صلاحيته:
+- **لكل وحدة على حدة** (مستندات الشركة، عقود الإيجار): عرض / إضافة / تعديل / حذف.
+- **نطاق السجلات**: لا شيء، السجلات اللي هو أنشأها فقط، أو كل السجلات.
+
+المستخدم الجديد بيبدأ من غير أي صلاحية ومش هيشوف أي بيانات لحد ما المدير يحددها.
+
+إنشاء مستخدم مدير أول مرة:
 
 ```bash
-php artisan office:user ahmed@office.local --name="أحمد" --role=editor
+php artisan office:user admin@office.local --name="المدير" --admin
 ```
 
 الأمر بيطبع كلمة مرور مرة واحدة بس. لتحديدها بنفسك: `--password="..."`.
+
+بعد كده باقي المستخدمين بيتضافوا من صفحة `/users` أو بنفس الأمر من غير `--admin`.
 
 ## التثبيت على Ubuntu
 
 ```bash
 sudo bash scripts/setup-office-pc.sh
-php artisan office:user admin@office.local --name="المدير" --role=admin
+php artisan office:user admin@office.local --name="المدير" --admin
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 
@@ -59,7 +62,7 @@ copy .env.example .env
 php artisan key:generate
 type nul > database\database.sqlite
 php artisan migrate --force
-php artisan office:user admin@office.local --name="المدير" --role=admin
+php artisan office:user admin@office.local --name="المدير" --admin
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 
@@ -102,3 +105,15 @@ netsh advfirewall firewall add rule name="Legal 8000" dir=in action=allow protoc
 - غيّر كلمة مرور أي مستخدم افتراضي أول يوم.
 - ملف `.env` فيه `APP_KEY` — خليه في النسخة الاحتياطية وفي مكان آمن، ومتشاركوش.
 - النظام للشبكة الداخلية بس. متحاولش تفتح البورت على الإنترنت.
+
+## إدارة المستخدمين من الواجهة
+
+بعد تسجيل الدخول بحساب مدير، افتح `/users` من المتصفح. لكل مستخدم لوحة صلاحيات: مربعات اختيار لكل وحدة (عرض / إضافة / تعديل / حذف)، واختيار نطاق السجلات (لا شيء / سجلاته فقط / كل السجلات)، ومربع المدير. المدير مش قادر يشيل صلاحية المدير عن حسابه هو (حماية من فقدان آخر مدير).
+
+## سكربت ويندوز
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-office-pc.ps1
+```
+
+بيعمل نفس خطوات سكربت أوبنتو: تثبيت الحزم، ملف الإعدادات، قاعدة البيانات، الكاش، وفتح البورت في الفايروول، وبيطبع عنوان الشبكة.
