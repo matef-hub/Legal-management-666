@@ -74,7 +74,7 @@
         <div class="card-body">
           @if ($rental_contract->document_image_path)
             <div class="row mb-3">
-              <a href="{{ asset('storage/' . $rental_contract->document_image_path) }}" download
+              <a href="{{ route('attachments.download', ['type' => 'contract', 'id' => $rental_contract->id]) }}"
                 class="btn btn-sm btn-outline-primary">
                 <i class="icon-base ti tabler-cloud-download icon-md me-2"></i> تحميل الملف
               </a>
@@ -83,9 +83,9 @@
 
           @if ($rental_contract->document_image_path)
             @php
-              $relativePath = 'storage/' . $rental_contract->document_image_path;
-              $fullUrl = asset($relativePath);
-              $extension = strtolower(pathinfo($fullUrl, PATHINFO_EXTENSION));
+              $downloadUrl = route('attachments.download', ['type' => 'contract', 'id' => $rental_contract->id]);
+              $fullUrl = $downloadUrl;
+              $extension = strtolower(pathinfo($rental_contract->document_image_path, PATHINFO_EXTENSION));
             @endphp
 
             <div class="d-flex justify-content-center align-items-center">
@@ -94,8 +94,10 @@
                   style="max-height:1000px;">
               @elseif ($extension === 'pdf')
                 @php
-                  $filePath = storage_path('app/public/' . $rental_contract->document_image_path);
-                  $base64 = base64_encode(file_get_contents($filePath));
+                  $disk = \Illuminate\Support\Facades\Storage::disk('local');
+                  $base64 = $disk->exists($rental_contract->document_image_path)
+                      ? base64_encode($disk->get($rental_contract->document_image_path))
+                      : '';
                 @endphp
                 <iframe src="data:application/pdf;base64,{{ $base64 }}" width="100%" height="420"
                   class="border rounded" allowfullscreen></iframe>

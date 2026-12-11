@@ -51,7 +51,7 @@
         <div class="card-body d-flex flex-column">
           @if ($company_document->document_image_path)
             <div class="row mb-3">
-              <a href="{{ asset('storage/' . $company_document->document_image_path) }}" download
+              <a href="{{ route('attachments.download', ['type' => 'document', 'id' => $company_document->id]) }}"
                 class="btn btn-sm btn-outline-primary">
                 <i class="icon-base ti tabler-cloud-download icon-md me-2"></i> تحميل الملف
               </a>
@@ -60,9 +60,9 @@
 
           @if ($company_document->document_image_path)
             @php
-              $relativePath = 'storage/' . $company_document->document_image_path;
-              $fullUrl = asset($relativePath);
-              $extension = strtolower(pathinfo($fullUrl, PATHINFO_EXTENSION));
+              $downloadUrl = route('attachments.download', ['type' => 'document', 'id' => $company_document->id]);
+              $fullUrl = $downloadUrl;
+              $extension = strtolower(pathinfo($company_document->document_image_path, PATHINFO_EXTENSION));
             @endphp
 
             <div class="d-flex justify-content-center align-items-center flex-grow-1">
@@ -71,8 +71,10 @@
                   style="max-height: 600px">
               @elseif ($extension === 'pdf')
                 @php
-                  $filePath = storage_path('app/public/' . $company_document->document_image_path);
-                  $base64 = base64_encode(file_get_contents($filePath));
+                  $disk = \Illuminate\Support\Facades\Storage::disk('local');
+                  $base64 = $disk->exists($company_document->document_image_path)
+                      ? base64_encode($disk->get($company_document->document_image_path))
+                      : '';
                 @endphp
                 <iframe src="data:application/pdf;base64,{{ $base64 }}" width="100%" height="420"
                   class="border rounded" allowfullscreen></iframe>
