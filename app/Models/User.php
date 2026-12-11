@@ -29,7 +29,27 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'role',
     ];
+
+    public const ROLE_ADMIN = 'admin';
+    public const ROLE_EDITOR = 'editor';
+    public const ROLE_VIEWER = 'viewer';
+
+    public function isAdmin(): bool
+    {
+        return ($this->role ?? self::ROLE_VIEWER) === self::ROLE_ADMIN;
+    }
+
+    public function canEdit(): bool
+    {
+        return in_array($this->role ?? self::ROLE_VIEWER, [self::ROLE_ADMIN, self::ROLE_EDITOR], true);
+    }
+
+    public function canDelete(): bool
+    {
+        return $this->isAdmin();
+    }
 
     /**
      * The attributes that should be hidden for serialization.
