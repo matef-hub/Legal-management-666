@@ -17,6 +17,11 @@ return new class extends Migration {
         });
 
         Schema::table('users', function (Blueprint $table) {
+            // SQLite refuses to drop a column that still has an index
+            $table->dropIndex(['role']);
+        });
+
+        Schema::table('users', function (Blueprint $table) {
             $table->dropColumn('role');
         });
     }
